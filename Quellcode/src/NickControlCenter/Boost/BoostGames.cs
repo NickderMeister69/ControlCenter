@@ -422,7 +422,33 @@ public sealed partial class BoostService
             Sort();
             SaveGames();
             RaiseAll(nameof(SteamText), nameof(SteamConnected), nameof(GamesText));
+            PrepareAllForNextStart();
         });
+    }
+
+    /// <summary>
+    /// Grafik-Config und Intro-Überspringen schon vorher schreiben – nicht erst beim „Spielen“-Knopf der App.
+    /// So greift alles auch, wenn das Spiel direkt über Steam, Epic, Desktop-Verknüpfung o. Ä. gestartet wird
+    /// (ein laufendes Spiel liest seine Config nicht neu, daher muss sie vor dem Start fertig sein).
+    /// </summary>
+    private bool _preparedOnce;
+    private void PrepareAllForNextStart()
+    {
+        if (_preparedOnce) return;
+        _preparedOnce = true;
+        var list = Games.Where(g => g.P.Active && !g.P.Hidden && (g.P.Graphics || g.P.SkipIntros) && !IsRunning(g)).ToList();
+        if (list.Count == 0) return;
+        Task.Run(() =>
+        {
+            foreach (var g in list) PrepareForNextStart(g);
+        });
+    }
+
+    private void PrepareForNextStart(GameVM g)
+    {
+        if (!g.P.Active || g.P.Hidden || !(g.P.Graphics || g.P.SkipIntros) || IsRunning(g)) return;
+        ApplyGameFiles(g, false);
+        Log.Info(LogModule.Boost, $"{g.Name}: für den nächsten Start vorbereitet (wirkt auch beim Start über Steam)");
     }
 
     private void Sort()
@@ -990,6 +1016,8 @@ public sealed partial class BoostService
         _activeGames.Remove(g.Key);
         g.Running = false;
         Say($"{g.Name} beendet");
+        // Viele Spiele (z. B. ARK) schreiben ihre Config beim Beenden neu → kurz warten, dann unsere Werte für den nächsten Start wieder setzen
+        Task.Delay(10_000).ContinueWith(_ => { try { PrepareForNextStart(g); } catch { } });
         EndSession(g);
         if (_activeGames.Count > 0) { Sort(); return; }
         // letztes Spiel zu → vorübergehende Änderungen zurück
