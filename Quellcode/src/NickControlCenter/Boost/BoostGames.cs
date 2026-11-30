@@ -29,7 +29,44 @@ public sealed class GameVM : ObservableObject
     public string ExeName => P.Exe != null ? Path.GetFileName(P.Exe) : P.Process + ".exe";
     public string Sub => $"{P.Source} · {ExeName}";
     public bool IsKnown => Known != null;
-    public string? Hint => Known?.Hint is { Length: > 0 } h ? h : null;
+    public string? Hint => Known?.Hint is { Length: > 0 } h ? h : Known == null ? GameCatalog.AutoHint(Engine, AntiCheat, CanGraphics) : null;
+
+    // ---------- Erkennung für unbekannte Spiele ----------
+    private string? _engine; private bool? _ac;
+    /// <summary>"UE5"/"Unreal"/"Unity"/"Source2"/"" – aus Prozessname und Spielordner.</summary>
+    public string Engine => _engine ??= DetectEngine();
+    /// <summary>Easy Anti-Cheat / BattlEye im Spielordner gefunden?</summary>
+    public bool AntiCheat => _ac ??= DetectAntiCheat();
+
+    private string DetectEngine()
+    {
+        if (Known != null) return Known.Engine;
+        try
+        {
+            if (P.Process.Contains("-Win64-Shipping", StringComparison.OrdinalIgnoreCase) || P.Process.Contains("-WinGDK-Shipping", StringComparison.OrdinalIgnoreCase)
+                || (P.Root != null && Directory.Exists(Path.Combine(P.Root, "Engine", "Binaries")))) return "Unreal";
+            var dir = P.Exe != null ? Path.GetDirectoryName(P.Exe) : P.Root;
+            if (dir != null && File.Exists(Path.Combine(dir, "UnityPlayer.dll"))) return "Unity";
+            if (P.Root != null && Directory.Exists(Path.Combine(P.Root, "game", "bin", "win64"))) return "Source2";
+        }
+        catch { }
+        return "";
+    }
+
+    private bool DetectAntiCheat()
+    {
+        if (Known != null) return Known.ConfigPath == null && Known.Competitive;
+        try
+        {
+            foreach (var d in new[] { P.Root, P.Exe != null ? Path.GetDirectoryName(P.Exe) : null }.Where(d => d != null && Directory.Exists(d)).Distinct())
+            {
+                foreach (var name in new[] { "EasyAntiCheat", "EasyAntiCheat_EOS", "BattlEye", "BEService", "Vanguard", "nProtect", "XIGNCODE" })
+                    if (Directory.Exists(Path.Combine(d!, name)) || Directory.EnumerateFiles(d!, name + "*", SearchOption.TopDirectoryOnly).Any()) return true;
+            }
+        }
+        catch { }
+        return false;
+    }
     public bool HasHint => Hint != null;
     public string? LaunchOptions => Known?.LaunchOptions;
     public bool HasLaunchOptions => LaunchOptions != null;
@@ -401,6 +438,8 @@ public sealed partial class BoostService
         {
             foreach (var f in found)
             {
+                // Wallpaper Engine (431960) & Co. sind keine Spiele – gar nicht erst aufnehmen (beim Laden werden sie auch entfernt)
+                if (f.AppId == 431960 || NoGame.Contains(f.Process) || IsHelperName(f.Name) || IsHelperName(f.Process)) continue;
                 var key = f.Process.ToLowerInvariant();
                 var vm = Games.FirstOrDefault(g => g.Key == key);
                 if (vm != null)
@@ -414,16 +453,68 @@ public sealed partial class BoostService
                 var p = NewProfile(f.Name, f.Process, f.Exe, f.Root, f.Source, f.K);
                 p.SteamAppId = f.AppId; p.LaunchUri = f.Uri;
                 var g = new GameVM(this, p);
-                g.RefreshConfig();
-                // bekannte Spiele bekommen gleich ihr passendes Profil, unbekannte bleiben aus, bis du eins wählst
-                GameCatalog.ApplyPreset(p, GameCatalog.Recommended(g.Known), g.Known, g.CanGraphics, g.EngineIniOk);
+                AutoProfile(g);   // jedes neue Spiel bekommt gleich passende Einstellungen – bekannte wie unbekannte
                 Games.Add(g);
             }
             Sort();
             SaveGames();
             RaiseAll(nameof(SteamText), nameof(SteamConnected), nameof(GamesText));
+            AutoTuneUntouched();
             PrepareAllForNextStart();
         });
+    }
+
+    /// <summary>
+    /// Passendes Profil für ein Spiel: Voreinstellung nach Spiel/Genre (bekannt → aus dem Katalog, unbekannt → nach Engine und
+    /// Anti-Cheat), dann Grafik-Stufe, FPS-Limit und Auflösung passend zu diesem PC (wie „Empfohlen für diesen PC“).
+    /// </summary>
+    /// <summary>Kein Spiel (Wallpaper Engine, Tools aus der Steam-Bibliothek …) – bekommt nie ein Boost-Profil.</summary>
+    private static bool IsNotAGame(GameProfile p) =>
+        NoGame.Contains(p.Process) || p.Name.Contains("Wallpaper Engine", StringComparison.OrdinalIgnoreCase)
+        || p.Name.Contains("Soundpad", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Dedicated Server", StringComparison.OrdinalIgnoreCase)
+        || p.Name.EndsWith(" SDK", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Redistributable", StringComparison.OrdinalIgnoreCase);
+
+    public void AutoProfile(GameVM g)
+    {
+        var p = g.P;
+        if (IsNotAGame(p)) { GameCatalog.ApplyPreset(p, GamePreset.Off, null, false, false); p.AutoTuned = true; return; }
+        g.RefreshConfig();
+        bool ac = g.AntiCheat;
+        // unbekannte Spiele mit Anti-Cheat: keine Spieldateien anfassen
+        bool canGfx = g.CanGraphics && !(g.Known == null && ac);
+        var preset = GameCatalog.Recommended(g.Known, ac);
+        GameCatalog.ApplyPreset(p, preset, g.Known, canGfx, g.EngineIniOk && !(g.Known == null && ac));
+        if (canGfx)
+        {
+            try
+            {
+                var r = HardwareAdvisor.Recommend(GetPcInfo(), g.Known, true);
+                HardwareAdvisor.ApplyTo(p, r, true);
+                p.Preset = preset;   // Anzeige bleibt „Max-FPS“/„Ausgewogen“, Werte sind auf den PC abgestimmt
+            }
+            catch { }
+        }
+        p.AutoTuned = true;
+        if ((p.Graphics || p.SkipIntros) && !IsRunning(g)) Task.Run(() => ApplyGameFiles(g, false));   // gleich für den ersten Start vorbereiten
+        Log.Info(LogModule.Boost, $"{p.Name}: automatisch eingestellt – {GameCatalog.PresetNames[(int)p.Preset]}" +
+                                  $"{(g.Engine.Length > 0 ? $", {g.Engine}" : "")}{(ac ? ", Anti-Cheat (nur Windows-Optimierungen)" : "")}{(canGfx ? ", Grafik passend zum PC" : "")}");
+    }
+
+    /// <summary>Spiele, die früher ohne Profil („Aus“) aufgenommen wurden, einmalig automatisch einstellen. Selbst eingestellte bleiben, wie sie sind.</summary>
+    private void AutoTuneUntouched()
+    {
+        bool changed = false;
+        foreach (var g in Games)
+        {
+            // Programme, die keine Spiele sind, nie automatisch boosten (sonst wäre der Boost dauernd an, z. B. Wallpaper Engine)
+            if (g.P.Active && g.P.AutoTuned && IsNotAGame(g.P) && g.P.Preset != GamePreset.Custom)
+            { GameCatalog.ApplyPreset(g.P, GamePreset.Off, null, false, false); g.RaiseAllProps(); changed = true; Log.Info(LogModule.Boost, $"{g.Name}: ist kein Spiel – Profil aus"); }
+            if (g.P.AutoTuned) continue;
+            if (!g.P.Active && !g.P.Hidden) { AutoProfile(g); g.RaiseAllProps(); }
+            g.P.AutoTuned = true;
+            changed = true;
+        }
+        if (changed) SaveGames();
     }
 
     /// <summary>
@@ -592,9 +683,7 @@ public sealed partial class BoostService
             if (exeForLaunch != null && exeForLaunch != exe) p.LaunchUri = $"\"{exeForLaunch}\"";
             else p.LaunchUri = launchUri;
             vm = new GameVM(this, p);
-            vm.RefreshConfig();
-            // auch unbekannte, selbst eingetragene Spiele bekommen ein Profil – du willst es ja boosten
-            GameCatalog.ApplyPreset(p, k != null ? GameCatalog.Recommended(k) : GamePreset.Balanced, k, vm.CanGraphics, vm.EngineIniOk);
+            AutoProfile(vm);   // auch unbekannte Spiele bekommen gleich ein passendes Profil
             Games.Add(vm);
         }
         Sort();

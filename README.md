@@ -20,7 +20,7 @@
 |---|---|---|
 | 📊 | **Dashboard** | Temperaturen, Lüfter, Beleuchtung, Stromverbrauch & Kosten und Schnellaktionen auf einen Blick |
 | 📈 | **Monitor & Overlay** | Live-Werte aller Sensoren mit Verlauf, FPS-Overlay im Spiel (auf Wunsch nur in Spielen), Aufzeichnung als CSV |
-| 🚀 | **FPS-Boost** | 1-Klick-Boost für Windows, eigenes Profil pro Spiel (Steam, Epic, Riot, jede exe), Auto-Boost beim Spielstart (egal ob über die App, Steam, Epic oder eine Verknüpfung gestartet), RAM freigeben |
+| 🚀 | **FPS-Boost** | 1-Klick-Boost für Windows, eigenes Profil pro Spiel (Steam, Epic, Riot, jede exe) – jedes neu erkannte Spiel wird automatisch passend eingestellt (nach Spiel, Engine, Anti-Cheat und deinem PC), Auto-Boost beim Spielstart (egal ob über die App, Steam, Epic oder eine Verknüpfung gestartet), RAM freigeben |
 | 🦖 | **Unreal-Engine-Feineinstellungen** | Jede Grafik-Kategorie einzeln, Profi-Einstellungen (z. B. für ARK: Survival Ascended) und alle Befehle mit einem Klick für die Ingame-Konsole kopieren |
 | 🗺️ | **ARK-Begleiter** | Interaktive Karte jeder ASA-Map, Höhlen & Artefakte, Bosse, Ressourcen, Wiki – und die Karte als Overlay im Spiel |
 | 🤖 | **KI-Assistent** | Fragen zu ARK auf Deutsch, die KI sucht selbst im Wiki und zeigt die Quellen. Läuft lokal (Ollama) oder über die KI eines Freundes |

@@ -85,6 +85,9 @@ public sealed class GameProfile
     /// <summary>Gewählte Hintergrund-Programme ausbremsen (niedrige Priorität) statt schließen.</summary>
     public bool ThrottleBackground { get; set; }
 
+    /// <summary>Wurde schon automatisch passend eingestellt (neue Spiele bekommen ihr Profil von selbst)?</summary>
+    public bool AutoTuned { get; set; }
+
     public bool Active => Preset != GamePreset.Off;
 }
 
@@ -208,8 +211,24 @@ public static class GameCatalog
         }
     }
 
-    /// <summary>Empfohlene Voreinstellung für ein Spiel.</summary>
-    public static GamePreset Recommended(KnownGame? k) => k == null ? GamePreset.Off : k.Competitive ? GamePreset.MaxFps : GamePreset.Balanced;
+    /// <summary>Empfohlene Voreinstellung für ein Spiel (unbekannte Spiele: ausgewogen, mit Anti-Cheat eher Shooter → Max-FPS).</summary>
+    public static GamePreset Recommended(KnownGame? k, bool antiCheat = false) =>
+        k == null ? (antiCheat ? GamePreset.MaxFps : GamePreset.Balanced) : k.Competitive ? GamePreset.MaxFps : GamePreset.Balanced;
+
+    /// <summary>Tipp für Spiele, die die App nicht kennt – nach Engine und Anti-Cheat.</summary>
+    public static string AutoHint(string engine, bool antiCheat, bool configFound)
+    {
+        var t = engine switch
+        {
+            "UE5" or "UE4" or "Unreal" => "Unreal-Engine-Spiel: am meisten FPS bringen Schatten, Globale Beleuchtung/Lumen, volumetrische Wolken/Nebel und Gras/Vegetation runter. DLSS/FSR auf „Qualität“ hilft zusätzlich viel.",
+            "Unity" => "Unity-Spiel: Grafik im Spiel einstellen – Schatten, Sichtweite und Anti-Aliasing kosten am meisten. V-Sync aus, Bildrate unbegrenzt bzw. auf deine Bildschirm-Hz.",
+            "Source2" or "Source" => "Source-Engine: läuft vor allem über die CPU – Priorität und Timer helfen hier besonders. Im Spiel Schatten und Shader-Details niedrig.",
+            _ => "Im Spiel: V-Sync aus, Bildrate unbegrenzt oder auf deine Bildschirm-Hz, Schatten und Effekte eine Stufe runter. DLSS/FSR (falls vorhanden) auf „Qualität“."
+        };
+        if (antiCheat) t += " Anti-Cheat erkannt – deshalb ändert die App keine Spieldateien, nur Windows (Priorität, Timer, Energieplan …).";
+        else if (configFound) t += " Die Grafik-Config wurde gefunden – die App stellt sie passend zu deinem PC ein (Original wird gesichert).";
+        return t;
+    }
 
     /// <summary>Unreal-Scalability-Werte (sg.*) für eine Qualitätsstufe. 0 = nichts ändern.</summary>
     public static Dictionary<string, string> Scalability(int quality)
