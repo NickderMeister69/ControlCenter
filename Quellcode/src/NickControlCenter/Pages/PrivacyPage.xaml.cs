@@ -19,9 +19,7 @@ public partial class PrivacyPage : UserControl, IPage
 
     public void OnVisibleChanged(bool visible)
     {
-        if (!visible) { _gvTimer.Stop(); return; }
-        _ = RefreshGv();
-        _gvTimer.Start();
+        if (!visible) return;
         RefreshAd();
         RefreshVpn();
     }
@@ -144,77 +142,4 @@ public partial class PrivacyPage : UserControl, IPage
     }
 
     private void Link_Click(object s, RoutedEventArgs e) { if ((s as FrameworkElement)?.Tag is string u) Env.Open(u); }
-
-    // ---------- Mit Freunden zocken (Tailscale) ----------
-    private readonly System.Windows.Threading.DispatcherTimer _gvTimer = InitGvTimer();
-    private static System.Windows.Threading.DispatcherTimer InitGvTimer() => new() { Interval = TimeSpan.FromSeconds(8) };
-    private bool _gvBusy, _gvHooked;
-
-    private async Task RefreshGv()
-    {
-        if (!_gvHooked) { _gvHooked = true; _gvTimer.Tick += async (_, _) => await RefreshGv(); }
-        if (_gvBusy) return;
-        _gvBusy = true;
-        try
-        {
-            var st = await Task.Run(GameVpn.Read);
-            GvInstall.Visibility = st.Installed ? Visibility.Collapsed : Visibility.Visible;
-            GvToggle.IsEnabled = st.Installed;
-            GvToggle.IsChecked = st.Connected;
-            GvLogin.Content = st.NeedsLogin || !st.Connected ? "Anmelden" : "Konto wechseln";
-            if (!st.Installed)
-            {
-                GvState.Text = "Tailscale ist nicht installiert";
-                GvSub.Text = "Mit Tailscale seid ihr in einem gemeinsamen, verschlüsselten Netz – wie im selben LAN. Kostenlos, mit „Tailscale installieren“ in einer Minute fertig.";
-                GvPeers.ItemsSource = null; return;
-            }
-            var online = st.Peers.Count(p => !p.Self && p.Online);
-            GvState.Text = st.Connected ? $"Verbunden · {online} Freund{(online == 1 ? "" : "e")} online"
-                         : st.NeedsLogin ? "Nicht angemeldet" : "Getrennt";
-            GvSub.Text = st.Connected
-                ? $"Deine Spiel-IP: {st.Me?.Ip}  ·  Netz: {st.Tailnet}. Freunde verbinden sich im Spiel mit deiner IP (bzw. du mit ihrer)."
-                : st.NeedsLogin ? "Einmal anmelden (z. B. mit Google), dann mit dem Schalter oben rechts verbinden."
-                : "Mit dem Schalter oben rechts verbinden, wenn ihr zusammen zocken wollt.";
-            GvPeers.ItemsSource = st.Connected ? st.Peers : null;
-        }
-        finally { _gvBusy = false; }
-    }
-
-    private async void GvToggle_Click(object sender, RoutedEventArgs e)
-    {
-        bool on = GvToggle.IsChecked == true;
-        GvToggle.IsEnabled = false; GvState.Text = on ? "Verbinde …" : "Trenne …";
-        var (ok, msg) = await Task.Run(() => on ? GameVpn.Up() : GameVpn.Down());
-        if (!ok) Ui.Toast(msg, !msg.StartsWith("Bitte"));
-        Log.Info(LogModule.App, "Tailscale: " + (on ? "verbinden" : "trennen") + " – " + msg);
-        await RefreshGv();
-    }
-
-    private async void GvLogin_Click(object sender, RoutedEventArgs e) { Ui.Toast(await Task.Run(GameVpn.Login)); await RefreshGv(); }
-    private void GvInvite_Click(object sender, RoutedEventArgs e) => GameVpn.OpenInvite();
-    private async void GvRefresh_Click(object sender, RoutedEventArgs e) => await RefreshGv();
-
-    private async void GvInstall_Click(object sender, RoutedEventArgs e)
-    {
-        GvInstall.IsEnabled = false; GvState.Text = "Installiere Tailscale …";
-        var ok = await GameVpn.InstallAsync();
-        GvInstall.IsEnabled = true;
-        if (!ok) { Ui.Toast("Installation hat nicht geklappt – öffne die Download-Seite", true); GameVpn.OpenDownload(); }
-        await RefreshGv();
-    }
-
-    private void GvCopy_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is not GameVpn.Peer p || p.Ip.Length == 0) return;
-        try { Clipboard.SetText(p.Ip); Ui.Toast($"IP von {p.Name} kopiert: {p.Ip}"); } catch { }
-    }
-
-    private async void GvPing_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is not GameVpn.Peer p || p.Ip.Length == 0) return;
-        if (p.Self) { Ui.Toast("Das bist du 🙂"); return; }
-        Ui.Toast($"Ping zu {p.Name} …");
-        var r = await Task.Run(() => GameVpn.Ping(p.Ip));
-        Ui.Toast($"{p.Name}: {r}", r == "nicht erreichbar");
-    }
 }

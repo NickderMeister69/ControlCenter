@@ -30,7 +30,6 @@
 | ⚙️ | **Tweaker** | CPU und Grafikkarte feinjustieren (Intel, AMD, NVIDIA) mit Sicherheitsrückfrage |
 | 🔥 | **Stresstest** | CPU, Grafikkarte und Arbeitsspeicher auf Stabilität prüfen |
 | 🧰 | **Werkzeuge** | Programme & Steam-Spiele aktualisieren, Downloads aufräumen, „Was kann weg?“ für volle Laufwerke, automatisch ausschalten, globale Tastenkürzel |
-| 🎮 | **Mit Freunden zocken** | Gemeinsames Spiele-Netz über Tailscale: verbinden per Schalter, Freunde mit Online-Status, IP kopieren, Ping – für LAN-Spiele und selbst gehostete Server (z. B. Pyramid Coop) |
 | 🛡️ | **VPN & Werbeblocker** | Werbung und Tracker für den ganzen PC blocken, VPN (WireGuard) mit einem Klick verbinden |
 | 📤 | **Dateifreigabe** | Eigener File Share für Freunde: Dateien und Ordner bis 100 GB direkt in der App hoch- und herunterladen – Freunde verbinden sich per Anfrage, ohne Code. Mit Tempo-Anzeige, fortsetzbar |
 | 🩺 | **Problemlöser** | Findet Programme, die sich in die Quere kommen (RGB-Software, Wallpaper Engine …), und behebt sie per Knopfdruck |
