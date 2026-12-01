@@ -5,6 +5,46 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,0,16,20">
         <StackPanel Margin="0,0,12,0" MaxWidth="1000" HorizontalAlignment="Left">
 
+            <!-- Mit Freunden zocken (Tailscale) -->
+            <Border Style="{StaticResource AccentCard}" Margin="0,0,0,12">
+                <StackPanel>
+                    <Grid>
+                        <StackPanel Margin="0,0,90,0">
+                            <TextBlock Text="MIT FREUNDEN ZOCKEN (TAILSCALE)" Style="{StaticResource Kicker}"/>
+                            <TextBlock x:Name="GvState" Text="Prüfe …" Style="{StaticResource H2}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="GvSub" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <CheckBox x:Name="GvToggle" Style="{StaticResource ToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Top" Click="GvToggle_Click" ToolTip="Verbinden / trennen"/>
+                    </Grid>
+                    <ItemsControl x:Name="GvPeers" Margin="0,10,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource SubCard}" Padding="10,5" Margin="0,0,0,4">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Line}" FontFamily="{StaticResource MonoFont}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,190,0"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="IP kopieren" Click="GvCopy_Click" Padding="8,2" FontSize="11.5" Margin="0,0,6,0"/>
+                                            <Button Content="Ping" Click="GvPing_Click" Padding="8,2" FontSize="11.5"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button x:Name="GvInstall" Content="Tailscale installieren" Click="GvInstall_Click" Padding="12,5" Margin="0,0,8,6" Visibility="Collapsed"/>
+                        <Button x:Name="GvLogin" Content="Anmelden" Click="GvLogin_Click" Padding="12,5" Margin="0,0,8,6"/>
+                        <Button Content="Freunde einladen" Click="GvInvite_Click" Padding="12,5" Margin="0,0,8,6"
+                                ToolTip="Öffnet die Tailscale-Verwaltung – dort „Invite users“: Freund bekommt einen Link, meldet sich an und ist in deinem Netz"/>
+                        <Button Content="Aktualisieren" Click="GvRefresh_Click" Padding="12,5" Margin="0,0,8,6"/>
+                    </WrapPanel>
+                    <Expander Header="So geht's – und wann brauche ich das?" Foreground="{StaticResource TextBrush}" Margin="0,4,0,0">
+                        <TextBlock Style="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Brauchst du nur bei Spielen mit LAN-Modus oder wenn einer von euch selbst einen Server hostet (ohne Portfreigabe im Router). Für Steam-Spiele mit „Freund beitreten“/Einladung und für offizielle oder gemietete Server brauchst du es nicht.&#10;&#10;Einrichten (einmalig): 1) Tailscale installieren und anmelden (z. B. mit Google). 2) „Freunde einladen“ → in der Verwaltung „Invite users“ → Link an deine Freunde schicken. 3) Freunde installieren Tailscale (oder das Control Center) und melden sich über den Link an. Danach seht ihr euch hier in der Liste.&#10;&#10;Pyramid Coop: Der Host wählt „Neue Welt erstellen“, im Pausemenü (Esc → Freunde einladen) steht dann ein Code mit „VPN“ – den an die Gäste schicken, die geben ihn bei „Spiel beitreten“ ein. Andere Spiele: Der Host startet das Spiel/den Server, die anderen verbinden sich im Spiel über „IP-Adresse beitreten“ bzw. LAN mit der Tailscale-IP des Hosts (Knopf „IP kopieren“). „Ping“ zeigt, ob ihr direkt verbunden seid – „über Relais“ funktioniert auch, ist aber langsamer."/>
+                    </Expander>
+                </StackPanel>
+            </Border>
+
             <!-- Werbeblocker -->
             <Border Style="{StaticResource AccentCard}">
                 <StackPanel>
