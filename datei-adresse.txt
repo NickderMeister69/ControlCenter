@@ -1,1 +1,1 @@
-https://dictionaries-lan-teachers-img.trycloudflare.com
+https://api.trycloudflare.com
